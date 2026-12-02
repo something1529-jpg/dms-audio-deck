@@ -24,8 +24,9 @@ PluginComponent {
     // picked the next section. The plugin page reports itself empty while it
     // is torn down, so the detail band queues a collapse that closes the
     // section the user just chose. Until the shell carries that fix, watch for
-    // the empty report and put the chosen section back. Inline because a
-    // plugin reload cannot see a newly added QML type.
+    // the empty report and put the chosen section back. The guard only acts
+    // when the host and detail band properties it needs exist; otherwise it
+    // stays inert. Inline because a plugin reload cannot see a new QML type.
     Item {
         id: controlCenterGuard
 
@@ -37,7 +38,6 @@ PluginComponent {
         // teardown of that page to report itself empty.
         property string ccLeaveTarget: ""
         property bool ccStaleEmpty: false
-        property real ccLeaveAt: 0
 
         Component.onCompleted: {
             attachControlCenterHost();
@@ -87,7 +87,6 @@ PluginComponent {
                 return;
             controlCenterGuard.ccLeaveTarget = section;
             controlCenterGuard.ccStaleEmpty = true;
-            controlCenterGuard.ccLeaveAt = Date.now();
             ccArmTimeout.restart();
         }
 
@@ -95,9 +94,9 @@ PluginComponent {
             const section = controlCenterGuard.ccHost.expandedSection;
             if (section === "") {
                 const target = controlCenterGuard.ccLeaveTarget;
-                // The empty report is the primary signal; the time window only
-                // covers hosts where the band could not be found.
-                const stale = controlCenterGuard.ccStaleEmpty || (controlCenterGuard.ccBand === null && Date.now() - controlCenterGuard.ccLeaveAt < 200);
+                // Only a band that reported an empty page counts; without that
+                // contract the guard stays inert.
+                const stale = controlCenterGuard.ccStaleEmpty;
                 controlCenterGuard.ccLeaveTarget = "";
                 controlCenterGuard.ccStaleEmpty = false;
                 ccArmTimeout.stop();
@@ -117,7 +116,6 @@ PluginComponent {
                 const armed = controlCenterGuard.ccStaleEmpty && controlCenterGuard.ccLeaveTarget === section;
                 controlCenterGuard.ccLeaveTarget = section;
                 controlCenterGuard.ccStaleEmpty = armed;
-                controlCenterGuard.ccLeaveAt = Date.now();
                 ccArmTimeout.restart();
                 return;
             }

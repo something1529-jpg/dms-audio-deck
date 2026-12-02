@@ -180,11 +180,12 @@ collapse the section the user just picked, so a plugin page closed the Control
 Center instead of behaving like a built-in one.
 
 `AudioDeckWidget.qml` contains a small inline `controlCenterGuard` item that
-puts the chosen section back. It is deliberately temporary: delete the whole
-item and this section once `requires_dms` can be raised to a release that
-contains the upstream fix (`dux-shell#4317`, commit `58fbcd0`). No audio or UI
-code depends on the guard, so removing it leaves the rest of the plugin
-unchanged.
+puts the chosen section back. It only acts when the shell exposes the detail
+band it watches; if those properties are absent it does nothing. It is
+deliberately temporary: delete the whole item and this section once
+`requires_dms` can be raised to a release that contains the upstream fix
+(`dux-shell#4317`, commit `58fbcd0`). No audio or UI code depends on the guard,
+so removing it leaves the rest of the plugin unchanged.
 
 ## Privacy
 
