@@ -35,7 +35,7 @@ it disappears.
 
 ## Requirements
 
-- DMS / Dux Modular Shell **2.0.0** or newer; tested on **2.1.0**
+- DMS / Dux Modular Shell **2.0.0** or newer; tested on **2.1.2**
   (CachyOS, Quickshell 0.3.2)
 - PipeWire with `pipewire-pulse` and `pw-metadata` (`pipewire-utils` on
   distros that split the tools out of the main package)
@@ -168,6 +168,23 @@ DMS discovers the folder automatically; there is no registry entry to edit.
   bars remain an honest static shape; no synthetic levels are shown.
 - Volume above 100% is passed to PipeWire as-is; some devices or apps may
   clamp it.
+- On DMS 2.1.2, leaving a plugin detail page for a built-in section needs a
+  small temporary workaround; see [Temporary Control Center
+  workaround](#temporary-control-center-workaround).
+
+### Temporary Control Center workaround
+
+DMS 2.1.2 finishes a plugin detail page after the host has already selected the
+next section. The empty report from that teardown makes the detail band
+collapse the section the user just picked, so a plugin page closed the Control
+Center instead of behaving like a built-in one.
+
+`AudioDeckWidget.qml` contains a small inline `controlCenterGuard` item that
+puts the chosen section back. It is deliberately temporary: delete the whole
+item and this section once `requires_dms` can be raised to a release that
+contains the upstream fix (`dux-shell#4317`, commit `58fbcd0`). No audio or UI
+code depends on the guard, so removing it leaves the rest of the plugin
+unchanged.
 
 ## Privacy
 

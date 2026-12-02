@@ -15,6 +15,149 @@ PluginComponent {
     Component.onCompleted: AudioDeckService.syncSettings(pluginData)
     onPluginDataChanged: AudioDeckService.syncSettings(pluginData)
 
+    // Control Center compatibility -----------------------------------------
+    // TEMPORARY: delete this whole item once `requires_dms` points at a shell
+    // with dux-shell#4317 (58fbcd0); see the README section "Temporary Control
+    // Center workaround". No audio code depends on it.
+    //
+    // On DMS 2.1.2 the host finishes the old detail page after it has already
+    // picked the next section. The plugin page reports itself empty while it
+    // is torn down, so the detail band queues a collapse that closes the
+    // section the user just chose. Until the shell carries that fix, watch for
+    // the empty report and put the chosen section back. Inline because a
+    // plugin reload cannot see a newly added QML type.
+    Item {
+        id: controlCenterGuard
+
+        readonly property string ccPluginSection: "plugin_" + root.pluginId
+        property var ccHost: null
+        property var ccBand: null
+        property string ccLastSection: ""
+        // Section picked when leaving this page, kept just long enough for the
+        // teardown of that page to report itself empty.
+        property string ccLeaveTarget: ""
+        property bool ccStaleEmpty: false
+        property real ccLeaveAt: 0
+
+        Component.onCompleted: {
+            attachControlCenterHost();
+            if (controlCenterGuard.ccHost === null)
+                Qt.callLater(() => controlCenterGuard.attachControlCenterHost());
+        }
+
+        function findBand(node, depth) {
+            if (!node || depth > 8)
+                return null;
+            if (typeof node.shownSection === "string" && typeof node.pageEmpty === "boolean")
+                return node;
+            const kids = node.children || [];
+            for (let i = 0; i < kids.length; i++) {
+                const found = controlCenterGuard.findBand(kids[i], depth + 1);
+                if (found)
+                    return found;
+            }
+            return null;
+        }
+
+        function attachControlCenterHost() {
+            let node = root.parent;
+            while (node) {
+                const candidate = node.host;
+                if (candidate && typeof candidate.expandedSection === "string" && typeof candidate.shouldBeVisible === "boolean" && typeof candidate.collapseAll === "function") {
+                    controlCenterGuard.ccHost = candidate;
+                    controlCenterGuard.ccLastSection = candidate.expandedSection;
+                    controlCenterGuard.ccBand = controlCenterGuard.ccBand ?? controlCenterGuard.findBand(node, 0);
+                    return;
+                }
+                node = node.parent;
+            }
+        }
+
+        // The band reports an empty page while the previous detail page is
+        // destroyed. Right after leaving this page for another section that
+        // report is stale, and the collapse queued from it must not be honoured.
+        function armStaleCollapse() {
+            if (controlCenterGuard.ccHost === null || controlCenterGuard.ccStaleEmpty)
+                return;
+            const section = controlCenterGuard.ccHost.expandedSection;
+            if (section === "" || section === controlCenterGuard.ccPluginSection)
+                return;
+            // The host handler may not have seen the switch yet.
+            if (controlCenterGuard.ccLeaveTarget !== section && controlCenterGuard.ccLastSection !== controlCenterGuard.ccPluginSection)
+                return;
+            controlCenterGuard.ccLeaveTarget = section;
+            controlCenterGuard.ccStaleEmpty = true;
+            controlCenterGuard.ccLeaveAt = Date.now();
+            ccArmTimeout.restart();
+        }
+
+        function controlCenterSectionChanged() {
+            const section = controlCenterGuard.ccHost.expandedSection;
+            if (section === "") {
+                const target = controlCenterGuard.ccLeaveTarget;
+                // The empty report is the primary signal; the time window only
+                // covers hosts where the band could not be found.
+                const stale = controlCenterGuard.ccStaleEmpty || (controlCenterGuard.ccBand === null && Date.now() - controlCenterGuard.ccLeaveAt < 200);
+                controlCenterGuard.ccLeaveTarget = "";
+                controlCenterGuard.ccStaleEmpty = false;
+                ccArmTimeout.stop();
+                if (target === "" || !stale || !controlCenterGuard.ccHost.shouldBeVisible)
+                    return;
+                controlCenterGuard.ccLastSection = target;
+                controlCenterGuard.ccHost.expandedSection = target;
+                return;
+            }
+            if (section === controlCenterGuard.ccLastSection)
+                return;
+            const previous = controlCenterGuard.ccLastSection;
+            controlCenterGuard.ccLastSection = section;
+            if (previous === controlCenterGuard.ccPluginSection) {
+                // The band may already have reported the empty page during the
+                // switch, before this handler ran.
+                const armed = controlCenterGuard.ccStaleEmpty && controlCenterGuard.ccLeaveTarget === section;
+                controlCenterGuard.ccLeaveTarget = section;
+                controlCenterGuard.ccStaleEmpty = armed;
+                controlCenterGuard.ccLeaveAt = Date.now();
+                ccArmTimeout.restart();
+                return;
+            }
+            if (section !== controlCenterGuard.ccLeaveTarget) {
+                controlCenterGuard.ccLeaveTarget = "";
+                controlCenterGuard.ccStaleEmpty = false;
+                ccArmTimeout.stop();
+            }
+        }
+
+        Timer {
+            id: ccArmTimeout
+
+            interval: 600
+            onTriggered: {
+                controlCenterGuard.ccLeaveTarget = "";
+                controlCenterGuard.ccStaleEmpty = false;
+            }
+        }
+
+        Connections {
+            target: controlCenterGuard.ccHost
+            enabled: controlCenterGuard.ccHost !== null
+
+            function onExpandedSectionChanged() {
+                controlCenterGuard.controlCenterSectionChanged();
+            }
+        }
+
+        Connections {
+            target: controlCenterGuard.ccBand
+            enabled: controlCenterGuard.ccBand !== null
+
+            function onPageEmptyChanged() {
+                if (controlCenterGuard.ccBand.pageEmpty)
+                    controlCenterGuard.armStaleCollapse();
+            }
+        }
+    }
+
     // Control Center tile --------------------------------------------------
     ccWidgetIcon: AudioDeckService.master ? root.masterIcon : "speaker"
     ccWidgetPrimaryText: "Audio Deck"
@@ -76,7 +219,7 @@ PluginComponent {
         Rectangle {
             color: Theme.cardSurface
             radius: Theme.cornerRadius
-            border.width: 1
+            border.width: Theme.outlineWidth
             border.color: Theme.withAlpha(Theme.outline, 0.14)
 
             AudioDeckMixer {
