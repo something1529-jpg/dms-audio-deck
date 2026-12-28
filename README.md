@@ -37,8 +37,8 @@ it disappears.
 
 - DMS / Dux Modular Shell **2.2.0** or newer; tested on **2.2.1**
   (CachyOS, Quickshell 0.4.90)
-- PipeWire with `pipewire-pulse` and `pw-metadata` (`pipewire-utils` on
-  distros that split the tools out of the main package)
+- PipeWire with `pipewire-pulse` and `pw-metadata` (the `pipewire` package on
+  Arch; `pipewire-utils` on distros that split the tools out of it)
 - Optional: `cava` built with PipeWire input support for the live spectrum;
   without it, or while the output is silent, the bars stay static
 
