@@ -203,6 +203,8 @@ Column {
                 WheelHandler {
                     enabled: AudioDeckService.master !== null
                     onWheel: wheel => {
+                        if (wheel.angleDelta.y === 0)
+                            return;
                         AudioDeckService.adjustVolume(AudioDeckService.master, wheel.angleDelta.y > 0 ? AudioDeckService.wheelStep : -AudioDeckService.wheelStep);
                         wheel.accepted = true;
                     }

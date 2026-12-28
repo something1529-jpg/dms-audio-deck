@@ -162,7 +162,11 @@ PluginComponent {
                 hoverEnabled: true
                 cursorShape: Qt.PointingHandCursor
                 onClicked: AudioDeckService.toggleMute(AudioDeckService.master)
-                onWheel: wheel => AudioDeckService.adjustVolume(AudioDeckService.master, wheel.angleDelta.y > 0 ? AudioDeckService.wheelStep : -AudioDeckService.wheelStep)
+                onWheel: wheel => {
+                    if (wheel.angleDelta.y === 0)
+                        return;
+                    AudioDeckService.adjustVolume(AudioDeckService.master, wheel.angleDelta.y > 0 ? AudioDeckService.wheelStep : -AudioDeckService.wheelStep);
+                }
             }
         }
     }
@@ -215,7 +219,11 @@ PluginComponent {
                 hoverEnabled: true
                 cursorShape: Qt.PointingHandCursor
                 onClicked: AudioDeckService.toggleMute(AudioDeckService.master)
-                onWheel: wheel => AudioDeckService.adjustVolume(AudioDeckService.master, wheel.angleDelta.y > 0 ? AudioDeckService.wheelStep : -AudioDeckService.wheelStep)
+                onWheel: wheel => {
+                    if (wheel.angleDelta.y === 0)
+                        return;
+                    AudioDeckService.adjustVolume(AudioDeckService.master, wheel.angleDelta.y > 0 ? AudioDeckService.wheelStep : -AudioDeckService.wheelStep);
+                }
             }
         }
     }
