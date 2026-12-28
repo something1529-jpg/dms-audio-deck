@@ -43,9 +43,11 @@ PluginSettings {
             spacing: Theme.spacingS
 
             Row {
+                width: parent.width
                 spacing: Theme.spacingM
 
                 DIcon {
+                    id: introIcon
                     name: "graphic_eq"
                     size: Theme.iconSize
                     color: Theme.primary
@@ -53,6 +55,7 @@ PluginSettings {
                 }
 
                 Column {
+                    width: parent.width - introIcon.width - parent.spacing
                     spacing: Theme.spacingXXS
                     anchors.verticalCenter: parent.verticalCenter
 

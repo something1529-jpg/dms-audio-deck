@@ -53,7 +53,7 @@ Clone the plugin repository into your plugin directory:
 
 ```sh
 git clone https://github.com/something1529-jpg/dms-audio-deck.git \
-  ~/.config/DankMaterialShell/plugins/audioDeck
+  ~/.config/dms/plugins/audioDeck
 ```
 
 The clone destination is intentionally named `audioDeck`; DMS identifies the

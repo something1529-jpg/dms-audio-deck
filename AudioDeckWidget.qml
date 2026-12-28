@@ -11,6 +11,7 @@ PluginComponent {
     layerNamespacePlugin: "audio-deck"
 
     readonly property string masterIcon: AudioDeckService.masterMuted ? "volume_off" : (AudioDeckService.masterPercent <= 0 ? "volume_mute" : (AudioDeckService.masterPercent <= 40 ? "volume_down" : "volume_up"))
+    pillActive: AudioDeckService.master !== null && !AudioDeckService.masterMuted
 
     Component.onCompleted: AudioDeckService.syncSettings(pluginData)
     onPluginDataChanged: AudioDeckService.syncSettings(pluginData)
@@ -100,8 +101,8 @@ PluginComponent {
                 spacing: Theme.spacingXS - Theme.spacingXXS / 2
 
                 Item {
-                    width: Theme.iconSizeMedium
-                    height: Theme.iconSizeMedium
+                    width: root.iconSize
+                    height: root.iconSize
                     anchors.verticalCenter: parent.verticalCenter
 
                     AudioDeckRing {
@@ -110,34 +111,35 @@ PluginComponent {
                         maxValue: AudioDeckService.maxVolume
                         strokeWidth: Theme.outlineWidth * 2
                         animated: AudioDeckService.animations
-                        ringColor: AudioDeckService.masterMuted ? Theme.surfaceVariantText : Theme.primary
+                        ringColor: root.pillIconColor
                     }
 
                     DIcon {
                         anchors.centerIn: parent
                         name: root.masterIcon
-                        size: Theme.iconSizeSmall - Theme.spacingXXS
-                        color: AudioDeckService.masterMuted ? Theme.surfaceVariantText : (AudioDeckService.master ? Theme.primary : Theme.surfaceVariantText)
+                        size: Math.round(root.iconSize * 0.7)
+                        color: root.pillIconColor
                     }
                 }
 
                 Item {
-                    width: Theme.iconSizeMedium - Theme.spacingXXS
-                    height: Theme.iconSizeSmall
+                    width: Math.max(Theme.spacingS, root.iconSize - Theme.spacingXXS)
+                    height: Math.max(Theme.spacingS, Math.round(root.iconSize * 0.8))
                     anchors.verticalCenter: parent.verticalCenter
                     visible: AudioDeckService.widgetVisualizer && !AudioDeckService.masterMuted && AudioDeckService.master !== null
 
                     AudioDeckSpectrum {
                         anchors.centerIn: parent
-                        width: Theme.iconSizeMedium - Theme.spacingXXS
-                        height: Theme.iconSizeSmall - Theme.spacingXXS
+                        width: parent.width
+                        height: parent.height - Theme.spacingXXS
                         barCount: 6
                         barWidth: Theme.spacingXXS / 2
                         gap: Theme.spacingXXS / 2
                         stretch: true
-                        maxBarHeight: Theme.iconSizeSmall - Theme.spacingXXS
+                        maxBarHeight: height
                         minBarHeight: Theme.spacingXXS
-                        active: !AudioDeckService.masterMuted && AudioDeckService.master !== null
+                        barColor: root.pillIconColor
+                        active: root.surfaceLive && !AudioDeckService.masterMuted && AudioDeckService.master !== null
                         enabled: AudioDeckService.widgetVisualizer
                         fps: AudioDeckService.widgetFps
                         spectrumRole: "widget"
@@ -148,9 +150,9 @@ PluginComponent {
                     anchors.verticalCenter: parent.verticalCenter
                     visible: AudioDeckService.showPercent
                     text: AudioDeckService.masterPercent + "%"
-                    font.pixelSize: Theme.fontSizeXSmall
+                    font.pixelSize: root.textSize
                     font.weight: Font.Medium
-                    color: AudioDeckService.masterMuted ? Theme.surfaceVariantText : Theme.surfaceText
+                    color: root.pillTextColor
                 }
             }
 
@@ -167,7 +169,7 @@ PluginComponent {
 
     verticalBarPill: Component {
         Item {
-            implicitWidth: Theme.iconSizeMedium + Theme.spacingXXS * 2
+            implicitWidth: Math.max(root.iconSize, verticalColumn.implicitWidth) + Theme.spacingXXS * 2
             implicitHeight: verticalColumn.implicitHeight + Theme.spacingXXS
 
             Column {
@@ -176,8 +178,8 @@ PluginComponent {
                 spacing: Theme.spacingXXS / 2
 
                 Item {
-                    width: Theme.iconSizeMedium
-                    height: Theme.iconSizeMedium
+                    width: root.iconSize
+                    height: root.iconSize
                     anchors.horizontalCenter: parent.horizontalCenter
 
                     AudioDeckRing {
@@ -186,14 +188,14 @@ PluginComponent {
                         maxValue: AudioDeckService.maxVolume
                         strokeWidth: Theme.outlineWidth * 2
                         animated: AudioDeckService.animations
-                        ringColor: AudioDeckService.masterMuted ? Theme.surfaceVariantText : Theme.primary
+                        ringColor: root.pillIconColor
                     }
 
                     DIcon {
                         anchors.centerIn: parent
                         name: root.masterIcon
-                        size: Theme.iconSizeSmall - Theme.spacingXXS
-                        color: AudioDeckService.masterMuted ? Theme.surfaceVariantText : Theme.primary
+                        size: Math.round(root.iconSize * 0.7)
+                        color: root.pillIconColor
                     }
                 }
 
@@ -201,9 +203,9 @@ PluginComponent {
                     anchors.horizontalCenter: parent.horizontalCenter
                     visible: AudioDeckService.showPercent
                     text: AudioDeckService.masterPercent
-                    font.pixelSize: Theme.fontSizeXSmall
+                    font.pixelSize: root.textSize
                     font.weight: Font.Medium
-                    color: AudioDeckService.masterMuted ? Theme.surfaceVariantText : Theme.primary
+                    color: root.pillTextColor
                 }
             }
 
