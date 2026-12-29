@@ -44,24 +44,39 @@ Item {
 
     onFpsChanged: AudioDeckCava.setFps(spectrumRole, fps)
 
-    // The shared Cava capture is stable across panel open/close. Sample it at
-    // this surface's own rate so the bar and mixer can have different redraw
-    // rates without restarting the capture stream.
+    // Both surfaces share one capture at the highest mounted role's rate;
+    // each surface samples it at its own rate. A genuine rate change may
+    // restart capture.
     Timer {
         id: frameTimer
         interval: Math.max(1, Math.round(1000 / Math.max(1, root.fps)))
         repeat: true
-        running: root.active && root.enabled && root.visible && root.windowVisible && AudioDeckCava.streaming
-
+        running: root.active && root.enabled && root.visible && root.windowVisible && AudioDeckCava.streaming && AudioDeckCava.signalActive
         Component.onCompleted: {
-            if (running)
+            if (AudioDeckCava.streaming && AudioDeckCava.signalActive)
                 root.displayValues = AudioDeckCava.values;
         }
         onRunningChanged: {
             if (running)
                 root.displayValues = AudioDeckCava.values;
+            else
+                root.displayValues = [];
         }
-        onTriggered: root.displayValues = AudioDeckCava.values
+        onTriggered: root.sampleValues()
+    }
+
+    function sampleValues() {
+        const values = AudioDeckCava.values;
+        if (root.displayValues.length !== values.length) {
+            root.displayValues = values.slice();
+            return;
+        }
+        for (let i = 0; i < values.length; ++i) {
+            if (root.displayValues[i] !== values[i]) {
+                root.displayValues = values.slice();
+                return;
+            }
+        }
     }
 
     // Hold the Cava reference only while these bars are mounted and visible.
