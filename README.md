@@ -19,9 +19,10 @@ it disappears.
   volume, and mix apps that are recording.
 - **Bar pill** — animated volume ring, real Cava spectrum, optional percentage.
   Scroll to change the master volume, right- or middle-click to mute.
-- **Configurable spectrum** — independent Cava switches and 1–30 fps redraw
-  controls for the bar pill and the opened mixer, with Battery saver (4),
-  Smooth (12) and Fluent (30) presets.
+- Configurable spectrum — separate Cava switches and redraw controls for the
+  bar pill and opened mixer. Their configured 1–30 fps settings select the
+  shared capture's highest mounted rate; per-role repaint rates at different
+  simultaneous settings were not measured in the maximum-rate experiment.
 - **Popout mixer** — master card, tabbed app/device lists, and status that
   updates as streams come and go.
 - **Control Center** — a tile with an inline master slider and a full mixer
@@ -124,12 +125,24 @@ DMS discovers the folder automatically; there is no registry entry to edit.
 
 ## Performance
 
+### Measured performance status (December 2026)
+
+The lifecycle changes reduce the 12/4-fps CPU cost over the pre-change
+workload, but **this is not a zero-cost visualizer**. On the reference
+CachyOS / Quickshell 0.4.90 setup, a 60-second real-audio capture measured
+6.017% of one CPU core before and 3.433% after for Cava plus the DMS QML
+process. At the real 30/30 maximum, the same pair measured 12.733% CPU
+and did not meet a zero-GPU-sample requirement. A separately tested
+single-shader prototype was worse and is not included. Hidden surfaces
+still release capture completely. Treat exact idle/visible-zero budget
+claims as unmet, not guaranteed by this README.
+
 - Cava runs only while an audible, unpaused playback stream exists and the
   master output is neither muted nor at 0%. One shared capture stream feeds
-  both surfaces at the highest enabled spectrum rate (4 fps battery saver,
-  12 fps smooth, 30 fps fluent; the sliders accept 1–30). Each surface samples
-  that stream at its own redraw rate, so opening or closing the mixer never
-  restarts Cava. Repeated silent frames are ignored.
+  both surfaces at the highest enabled spectrum rate. The bar pill defaults
+  to 4 fps (battery saver) and the mixer to 12 fps (smooth). Each surface
+  chooses its configured redraw rate; a mounted-role rate change can restart
+  Cava. Repeated silent frames are ignored.
 - The Cava binary is probed once, lazily, only after a spectrum is actually
   shown. With the live spectrum off, or on a shell that never opens the mixer,
   no helper process is spawned at all.

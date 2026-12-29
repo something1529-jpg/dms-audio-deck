@@ -24,6 +24,7 @@ Singleton {
     property list<int> values: [0, 0, 0, 0, 0, 0]
     property bool cavaAvailable: false
     readonly property bool streaming: cava.running
+    property bool signalActive: false
     property bool probed: false
     property bool probeRequested: false
 
@@ -34,18 +35,17 @@ Singleton {
     // spectrum is mounted: JS short-circuits, and QML therefore never tracks
     // the playback properties when nothing is watching.
     readonly property bool wanted: refCount > 0 && sinkName !== "" && audible
-    // One Cava process feeds both surfaces. Keep the capture rate stable
-    // across open/close so the menu never waits for a Cava restart; the
-    // spectra redraw at their own rates from this shared stream.
+    // One Cava process feeds both surfaces. A genuine mounted-role rate change
+    // reconfigures capture; each surface still redraws at its own rate.
     readonly property int configuredFramerate: {
         let rate = 0;
-        if (AudioDeckService.widgetVisualizer)
+        if (widgetRefCount > 0)
             rate = Math.max(rate, widgetFps);
-        if (AudioDeckService.mixerVisualizer)
+        if (mixerRefCount > 0)
             rate = Math.max(rate, mixerFps);
         return rate;
     }
-    readonly property int framerate: refCount > 0 ? configuredFramerate : 0
+    property int framerate: 4
     property bool restarting: false
     property string activeSink: ""
 
@@ -58,10 +58,13 @@ Singleton {
         restartForChange();
     }
     onConfiguredFramerateChanged: {
-        // Only a real settings/toggle change should restart the capture. Do
-        // not react to refCount going to zero during a menu close, or to it
-        // coming back during the linger window on a quick reopen.
-        if (refCount > 0 && configuredFramerate > 0)
+        if (configuredFramerate <= 0)
+            return;
+        const changed = configuredFramerate !== framerate;
+        framerate = configuredFramerate;
+        // A remount during linger can increment a per-role count before the
+        // total refCount changes, so restart based on the actual rate change.
+        if (changed)
             restartForChange();
     }
     onAudibleChanged: {
@@ -81,6 +84,7 @@ Singleton {
             return;
         }
         values = [0, 0, 0, 0, 0, 0];
+        signalActive = false;
         if (cava.running && audible)
             lingerTimer.restart();
         else
@@ -130,6 +134,21 @@ Singleton {
         }
     }
 
+    // Cava's silent sleep path may stop emitting stdout while its last frame
+    // was nonzero (for example after a sink suspends). Never leave a frozen
+    // spectrum or an independent redraw clock alive in that state.
+    Timer {
+        id: outputWatchdog
+        interval: 2000
+        repeat: false
+        running: root.refCount > 0 && cava.running
+
+        onTriggered: {
+            root.values = [0, 0, 0, 0, 0, 0];
+            root.signalActive = false;
+        }
+    }
+
     // Just long enough to bridge a popout open/close; anything longer is a
     // capture stream burning power for nothing.
     Timer {
@@ -169,7 +188,7 @@ framerate=${root.framerate}
 bars=6
 autosens=1
 sensitivity=100
-sleep_timer=0
+sleep_timer=1
 lower_cutoff_freq=50
 higher_cutoff_freq=12000
 
@@ -195,27 +214,27 @@ CAVA
 exec cava -p /dev/fd/3`, "audio-deck-cava", root.sinkName]
 
         stdout: SplitParser {
-            onRead: function (line) {
+            splitMarker: "\n"
+            onRead: line => {
+                outputWatchdog.restart();
                 if (root.refCount <= 0)
                     return;
                 const points = line.trim().split(";");
                 const clean = [];
+                let changed = false;
+                let active = false;
                 for (let i = 0; i < 6; ++i) {
-                    const value = parseInt(points[i] ?? "0", 10);
-                    clean.push(isFinite(value) ? Math.max(0, value) : 0);
+                    const value = parseInt(points[i], 10);
+                    const sample = isFinite(value) ? Math.max(0, value) : 0;
+                    clean.push(sample);
+                    changed = changed || sample !== root.values[i];
+                    active = active || sample > 0;
                 }
                 // Do not wake QML bindings for repeated silent frames. This is
                 // what keeps a visible idle spectrum at zero animation cost.
-                const current = root.values;
-                let changed = false;
-                for (let i = 0; i < clean.length; ++i) {
-                    if ((current?.[i] ?? 0) !== clean[i]) {
-                        changed = true;
-                        break;
-                    }
-                }
                 if (changed)
                     root.values = clean;
+                root.signalActive = active;
             }
         }
 
@@ -223,6 +242,7 @@ exec cava -p /dev/fd/3`, "audio-deck-cava", root.sinkName]
             if (running)
                 return;
             root.values = [0, 0, 0, 0, 0, 0];
+            root.signalActive = false;
             if (root.restarting)
                 restartTimer.restart();
         }
