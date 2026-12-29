@@ -124,6 +124,18 @@ DMS discovers the folder automatically; there is no registry entry to edit.
 
 ## Performance
 
+### Measured performance status (December 2026)
+
+The lifecycle changes reduce the 12/4-fps CPU cost over the pre-change
+workload, but **this is not a zero-cost visualizer**. On the reference
+CachyOS / Quickshell 0.4.90 setup, a 60-second real-audio capture measured
+6.017% of one CPU core before and 3.433% after for Cava plus the DMS QML
+process. At the real 30/30 maximum, the same pair measured 12.733% CPU
+and did not meet a zero-GPU-sample requirement. A separately tested
+single-shader prototype was worse and is not included. Hidden surfaces
+still release capture completely. Treat exact idle/visible-zero budget
+claims as unmet, not guaranteed by this README.
+
 - Cava runs only while an audible, unpaused playback stream exists and the
   master output is neither muted nor at 0%. One shared capture stream feeds
   both surfaces at the highest enabled spectrum rate (4 fps battery saver,
